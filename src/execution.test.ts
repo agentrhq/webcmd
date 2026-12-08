@@ -28,7 +28,7 @@ vi.mock('./browser/daemon-client.js', async () => {
 });
 
 import { executeCommand, prepareCommandArgs } from './execution.js';
-import { ArgumentError, TimeoutError, toEnvelope } from './errors.js';
+import { ArgumentError, AuthRequiredError, TimeoutError, toEnvelope } from './errors.js';
 import { cli, Strategy } from './registry.js';
 import { withTimeoutMs } from './runtime.js';
 import * as runtime from './runtime.js';
@@ -751,6 +751,52 @@ describe('executeCommand — non-browser timeout', () => {
       mockClearSessionHandoff.mockClear();
       verified.func = async () => [{ logged_in: false, site: 'handoff-test' }];
       await executeCommand(verified, {}, false, { profile: 'work', session: 'session_a' });
+      expect(mockClearSessionHandoff).not.toHaveBeenCalled();
+    });
+
+    it('clears the handoff after a plugin-supplied whoami succeeds', async () => {
+      const mockPage = { closeWindow: vi.fn().mockResolvedValue(undefined) } as any;
+      vi.spyOn(capRouting, 'shouldUseBrowserSession').mockReturnValue(true);
+      vi.spyOn(runtime, 'browserSession').mockImplementation(async (_Factory, fn) => fn(mockPage));
+      // Shape of a plugin that sets registerWhoami: false and ships its own whoami:
+      // no _authVerification marker and no logged_in column.
+      const custom = cli({
+        site: 'handoff-custom-whoami',
+        name: 'whoami',
+        access: 'read',
+        description: 'test plugin-supplied handoff verification',
+        browser: true,
+        strategy: Strategy.PUBLIC,
+        columns: ['field', 'value'],
+        func: async () => [{ field: 'Username', value: 'alice' }],
+      });
+
+      await executeCommand(custom, {}, false, { profile: 'work', session: 'session_a' });
+
+      expect(mockClearSessionHandoff).toHaveBeenCalledWith(expect.objectContaining({
+        session: 'session_a',
+        site: 'handoff-custom-whoami',
+      }));
+
+      mockClearSessionHandoff.mockClear();
+      custom.func = async () => { throw new AuthRequiredError('example.com'); };
+      await expect(executeCommand(custom, {}, false, { profile: 'work', session: 'session_a' })).rejects.toThrow();
+      expect(mockClearSessionHandoff).not.toHaveBeenCalled();
+
+      custom.func = async () => [{ logged_in: false }];
+      await executeCommand(custom, {}, false, { profile: 'work', session: 'session_a' });
+      expect(mockClearSessionHandoff).not.toHaveBeenCalled();
+
+      const other = cli({
+        site: 'handoff-custom-whoami',
+        name: 'search',
+        access: 'read',
+        description: 'test non-verifier command',
+        browser: true,
+        strategy: Strategy.PUBLIC,
+        func: async () => [{ title: 'x' }],
+      });
+      await executeCommand(other, {}, false, { profile: 'work', session: 'session_a' });
       expect(mockClearSessionHandoff).not.toHaveBeenCalled();
     });
   });
