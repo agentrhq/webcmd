@@ -340,7 +340,15 @@ export async function executeCommand(
               { ...firstRow, verify_command: `webcmd --profile ${quoteCliArg(profileId)} --session ${handoff.id} ${cmd.site} whoami` },
               ...(result as unknown[]).slice(1),
             ];
-          } else if (authVerification && firstRow?.logged_in === true) {
+          } else if (
+            authVerification
+              ? firstRow?.logged_in === true
+              // A plugin that opts out of the built-in whoami (registerWhoami: false)
+              // still gets `<site> whoami` as its login verify_command, and the daemon
+              // lets that command through the pause. It signals logged-out by throwing,
+              // so reaching here with a row means the human finished signing in.
+              : cmd.name === 'whoami' && cmd.access === 'read' && !!firstRow && firstRow.logged_in !== false
+          ) {
             await clearSessionHandoff(handoffParams);
           }
           observation?.record({
