@@ -51,6 +51,7 @@ export function spawnDaemonProcess(): ChildProcess {
   const proc = spawn(launch.binary, launch.args, {
     detached: true,
     stdio: 'ignore',
+    windowsHide: true,
     env,
   });
   proc.unref();

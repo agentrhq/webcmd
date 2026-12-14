@@ -103,6 +103,11 @@ describe('launchDetachedApp', () => {
     await expect(launchDetachedApp('/Applications/Antigravity.app/Contents/MacOS/Antigravity', ['--remote-debugging-port=9234'], 'Antigravity'))
       .resolves
       .toBeUndefined();
+    expect(cp.spawn).toHaveBeenCalledWith(
+      '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
+      ['--remote-debugging-port=9234'],
+      { detached: true, stdio: 'ignore', windowsHide: true },
+    );
     expect(child.unref).toHaveBeenCalledTimes(1);
   });
 
@@ -185,13 +190,13 @@ describe('launchElectronApp', () => {
       1,
       '/Applications/Antigravity.app/Contents/MacOS/Electron',
       ['--remote-debugging-port=9234'],
-      { detached: true, stdio: 'ignore' },
+      { detached: true, stdio: 'ignore', windowsHide: true },
     );
     expect(cp.spawn).toHaveBeenNthCalledWith(
       2,
       '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
       ['--remote-debugging-port=9234'],
-      { detached: true, stdio: 'ignore' },
+      { detached: true, stdio: 'ignore', windowsHide: true },
     );
     expect(secondChild.unref).toHaveBeenCalledTimes(1);
   });
