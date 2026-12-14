@@ -29,6 +29,18 @@ describe('spawnDaemonProcess', () => {
     expect(options?.env).not.toHaveProperty('TMP');
     expect(options?.env).not.toHaveProperty('TEMP');
   });
+
+  it('spawns the detached daemon with windowsHide enabled to prevent console flash on Windows', () => {
+    spawnDaemonProcess();
+
+    expect(spawnMock).toHaveBeenCalledOnce();
+    const options = spawnMock.mock.calls[0]?.[2] as { detached?: boolean; stdio?: string; windowsHide?: boolean } | undefined;
+    expect(options).toMatchObject({
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    });
+  });
 });
 
 describe('provider-specific readiness errors', () => {

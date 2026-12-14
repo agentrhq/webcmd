@@ -119,6 +119,7 @@ export async function launchDetachedApp(executable: string, args: string[], labe
     const child = spawn(executable, args, {
       detached: true,
       stdio: 'ignore',
+      windowsHide: true,
     });
 
     const onError = (err: NodeJS.ErrnoException): void => {
