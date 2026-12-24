@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +21,7 @@ import {
   readProductFile,
   setEndpoint,
   showSiteMemory,
+  sitesRoot,
   writeProductFile,
 } from './local-store.js';
 import { GIT_TEST_TIMEOUT_MS, removeTempDirs } from './__fixtures__/git-test-support.js';
@@ -33,6 +34,7 @@ const originalHome = process.env.HOME;
 const originalUserProfile = process.env.USERPROFILE;
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   if (originalHome === undefined) delete process.env.HOME;
   else process.env.HOME = originalHome;
   if (originalUserProfile === undefined) delete process.env.USERPROFILE;
@@ -332,6 +334,33 @@ describe('local site memory store', () => {
       expect.objectContaining({ path: 'notes.md', body: expect.stringContaining('nope') }),
     ]);
     await expect(showSiteMemory('no-home.test', { homeDir: process.cwd() })).resolves.toEqual([]);
+  });
+
+  it('stores memory under WEBCMD_SITES_DIR and leaves the home directory alone', async () => {
+    const homeDir = await tempHome();
+    const sitesDir = join(await tempHome(), 'memory');
+    process.env.HOME = homeDir;
+    process.env.USERPROFILE = homeDir;
+    vi.stubEnv('WEBCMD_SITES_DIR', sitesDir);
+
+    await appendNote({ ...base, text: 'relocated' });
+    await writeProductFile('example.test', 'manifest.json', '{}\n');
+
+    expect(sitesRoot()).toBe(sitesDir);
+    await expect(readdir(join(sitesDir, 'example.test'))).resolves.toEqual(expect.arrayContaining(['manifest.json', 'notes.md']));
+    await expect(listProductKeys()).resolves.toEqual(['example.test']);
+    await expect(readdir(homeDir)).resolves.toEqual([]);
+  });
+
+  it('keeps the default sites root when WEBCMD_SITES_DIR is blank or homeDir is explicit', async () => {
+    const homeDir = await tempHome();
+    process.env.HOME = homeDir;
+
+    vi.stubEnv('WEBCMD_SITES_DIR', ' ');
+    expect(sitesRoot()).toBe(join(homeDir, '.webcmd', 'sites'));
+
+    vi.stubEnv('WEBCMD_SITES_DIR', join(homeDir, 'elsewhere'));
+    expect(sitesRoot({ homeDir })).toBe(join(homeDir, '.webcmd', 'sites'));
   });
 });
 

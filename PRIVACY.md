@@ -22,7 +22,7 @@ When capturing candidate evidence, local Webcmd makes a best-effort unauthentica
 
 ## What stays local
 
-Candidate provenance stays local under `~/.webcmd/sites`. It includes local machine/network metadata, is excluded from ordinary output, and is never uploaded or pushed by this design. The local sites Git repository never pushes.
+Candidate provenance stays local under `~/.webcmd/sites`. It includes local machine/network metadata, is excluded from ordinary output, and is never uploaded or pushed by this design. The local sites Git repository never pushes. `WEBCMD_SITES_DIR` moves this directory; existing memory is not migrated.
 
 Learning is invisible in normal output. Diagnostics appear on request, verbose mode, or a material warning-retention failure.
 

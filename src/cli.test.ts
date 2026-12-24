@@ -1670,6 +1670,42 @@ describe('browser verify', () => {
     }
   });
 
+  it('reads and writes verify memory under WEBCMD_SITES_DIR', async () => {
+    const originalHome = process.env.HOME;
+    const originalUserProfile = process.env.USERPROFILE;
+    const originalSitesDir = process.env.WEBCMD_SITES_DIR;
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'webcmd-browser-verify-sites-dir-'));
+    const sitesDir = path.join(fakeHome, 'memory');
+    process.env.HOME = fakeHome;
+    process.env.USERPROFILE = fakeHome;
+    process.env.WEBCMD_SITES_DIR = sitesDir;
+    mockExecFileSync.mockReturnValue(JSON.stringify([{ title: 'ok' }]));
+
+    try {
+      const adapterDir = path.join(fakeHome, '.webcmd', 'clis', 'hn');
+      fs.mkdirSync(adapterDir, { recursive: true });
+      fs.writeFileSync(path.join(adapterDir, 'top.js'), 'export default {};\n', 'utf-8');
+      fs.mkdirSync(path.join(sitesDir, 'hn'), { recursive: true });
+      fs.writeFileSync(path.join(sitesDir, 'hn', 'endpoints.json'), '{"top":{}}\n', 'utf-8');
+      fs.writeFileSync(path.join(sitesDir, 'hn', 'notes.md'), 'note\n', 'utf-8');
+
+      const program = createProgram('', '');
+      await program.parseAsync(['node', 'webcmd', '--session', 'work-k7', 'browser', 'verify', 'hn/top', '--write-fixture', '--strict-memory']);
+
+      expect(process.exitCode).toBeUndefined();
+      expect(fs.existsSync(path.join(sitesDir, 'hn', 'verify', 'top.json'))).toBe(true);
+      expect(fs.existsSync(path.join(fakeHome, '.webcmd', 'sites'))).toBe(false);
+    } finally {
+      if (originalHome === undefined) delete process.env.HOME;
+      else process.env.HOME = originalHome;
+      if (originalUserProfile === undefined) delete process.env.USERPROFILE;
+      else process.env.USERPROFILE = originalUserProfile;
+      if (originalSitesDir === undefined) delete process.env.WEBCMD_SITES_DIR;
+      else process.env.WEBCMD_SITES_DIR = originalSitesDir;
+      fs.rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
   it('fails before fixture handling when output row shape is not agent-native', async () => {
     const originalHome = process.env.HOME;
     const originalUserProfile = process.env.USERPROFILE;

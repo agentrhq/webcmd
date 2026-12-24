@@ -65,6 +65,7 @@ import { classifyCommandOrigin, formatCommandOrigin } from './command-origin.js'
 import { readOverrideRecords, removeOverrideRecords } from './override-provenance.js';
 import { clearDaemonRunContext, generateRunId, isUnknownOutcomeError, runWithDaemonRunContext } from './session-lease.js';
 import { createLocalLearningBackend, createLocalSiteMemoryBackend, registerSiteCommands } from './site-memory/commands.js';
+import { configuredSitesRoot } from './site-memory/sites-root.js';
 import { resolveAdapterSourcePath, splitAdapterCommandKey } from './adapter-source.js';
 
 const CLI_FILE = fileURLToPath(import.meta.url);
@@ -350,7 +351,7 @@ export type SiteMemoryReport = {
 };
 
 export function checkSiteMemory(site: string): SiteMemoryReport {
-  const siteDir = path.join(os.homedir(), '.webcmd', 'sites', site);
+  const siteDir = path.join(configuredSitesRoot() ?? path.join(os.homedir(), '.webcmd', 'sites'), site);
   const endpointsPath = path.join(siteDir, 'endpoints.json');
   const notesPath = path.join(siteDir, 'notes.md');
   let endpointsCount = 0;
