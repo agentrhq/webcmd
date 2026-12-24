@@ -18,6 +18,7 @@ export interface LocalCloakRuntimeProviderOptions {
   launchBackgroundPersistentContext?: LaunchPersistentContext;
   launchChromePersistentContext?: LaunchChromePersistentContext;
   syncToChrome?: boolean;
+  chromiumSandbox?: boolean;
 }
 
 export class LocalCloakRuntimeProvider implements BrowserRuntimeProvider {
@@ -39,6 +40,7 @@ export class LocalCloakRuntimeProvider implements BrowserRuntimeProvider {
       launchBackgroundPersistentContext: opts.launchBackgroundPersistentContext,
       launchChromePersistentContext: opts.launchChromePersistentContext,
       syncToChrome: opts.syncToChrome,
+      chromiumSandbox: opts.chromiumSandbox,
       hasActiveHandoff: profileId => this.sessions.list(profileId, 100).some(session => (
         Boolean(session.handoff) && Date.parse(session.handoff!.expiresAt) > Date.now()
       )),

@@ -18,6 +18,7 @@ import { isClosedContextError } from '../../run/types.js';
 import { configureCloakBrowserBinary } from '../../browser-binary.js';
 import { activateChromeContext, launchChromePersistentContext } from './chrome-launch.js';
 import { findExactChromeProcesses, terminateChromeProcessTree } from './chrome-process.js';
+import { SANDBOXED_LAUNCH_OPTIONS } from './chromium-sandbox.js';
 import { chromeUserDataDir, exportCookiesToNativeChrome as defaultExportCookies, ensureNativeProfileDirectory as defaultEnsureNativeProfileDirectory } from '../../google-chrome.js';
 import { registerNativeChromeProfile as defaultRegisterNativeChromeProfile } from './chrome-profile-export.js';
 
@@ -174,6 +175,7 @@ export interface CloakSessionManagerOptions {
   platform?: NodeJS.Platform;
   hasActiveHandoff?: (profileId: string) => boolean;
   syncToChrome?: boolean;
+  chromiumSandbox?: boolean;
   ensureNativeProfileDirectory?: typeof defaultEnsureNativeProfileDirectory;
   exportCookiesToNativeChrome?: typeof defaultExportCookies;
   registerNativeChromeProfile?: typeof defaultRegisterNativeChromeProfile;
@@ -802,7 +804,9 @@ export class CloakSessionManager {
       userDataDir,
       headless: false,
       humanize: true,
-      ...(this.opts.executablePath ? { launchOptions: { executablePath: this.opts.executablePath } } : {}),
+      ...(this.opts.executablePath
+        ? { launchOptions: { executablePath: this.opts.executablePath, ...(this.opts.chromiumSandbox ? SANDBOXED_LAUNCH_OPTIONS : {}) } }
+        : {}),
     };
     // The macOS background launcher depends on Cloak Chromium publishing a
     // DevToolsActivePort file. Compatible Chromium forks may be app bundles but

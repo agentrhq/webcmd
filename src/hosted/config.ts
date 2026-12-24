@@ -11,9 +11,9 @@ export interface HostedManifestCache {
 
 export type LocalBrowserConfig =
   | { kind: 'cloak' }
-  | { kind: 'chrome'; executablePath: string; syncToChrome?: boolean }
+  | { kind: 'chrome'; executablePath: string; syncToChrome?: boolean; chromiumSandbox?: boolean }
   | { kind: 'slab' }
-  | { kind: 'custom'; executablePath: string };
+  | { kind: 'custom'; executablePath: string; chromiumSandbox?: boolean };
 
 export type WebcmdConfig =
   | {
@@ -208,13 +208,14 @@ function readCredentialBackend(value: unknown): HostedCredentialBackend | undefi
 
 function readLocalBrowser(value: unknown): LocalBrowserConfig {
   if (value && typeof value === 'object') {
-    const browser = value as { kind?: unknown; executablePath?: unknown; syncToChrome?: unknown };
+    const browser = value as { kind?: unknown; executablePath?: unknown; syncToChrome?: unknown; chromiumSandbox?: unknown };
+    const sandbox = browser.chromiumSandbox === true ? { chromiumSandbox: true } : {};
     if (browser.kind === 'cloak' || browser.kind === 'slab') return { kind: browser.kind };
     if (browser.kind === 'chrome' && typeof browser.executablePath === 'string' && path.isAbsolute(browser.executablePath)) {
-      return { kind: 'chrome', executablePath: browser.executablePath, ...(browser.syncToChrome === true ? { syncToChrome: true } : {}) };
+      return { kind: 'chrome', executablePath: browser.executablePath, ...(browser.syncToChrome === true ? { syncToChrome: true } : {}), ...sandbox };
     }
     if (browser.kind === 'custom' && typeof browser.executablePath === 'string' && path.isAbsolute(browser.executablePath)) {
-      return { kind: 'custom', executablePath: browser.executablePath };
+      return { kind: 'custom', executablePath: browser.executablePath, ...sandbox };
     }
   }
   return { kind: 'cloak' };

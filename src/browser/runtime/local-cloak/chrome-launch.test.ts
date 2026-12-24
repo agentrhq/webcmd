@@ -82,6 +82,25 @@ describe('launchChromePersistentContext', () => {
     expect(deps.terminate).toHaveBeenCalledWith(987, 'darwin', false);
   });
 
+  it.each([
+    ['keeps', undefined],
+    ['drops', true],
+  ])('%s --no-sandbox when chromiumSandbox is %s', async (_label, chromiumSandbox) => {
+    const { browser } = runtime();
+    const deps = dependencies(browser);
+    vi.mocked(deps.buildLaunchOptions).mockResolvedValue({
+      executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+      args: ['--no-sandbox', '--fingerprint=123'],
+      chromiumSandbox,
+    });
+
+    await launchChromePersistentContext({ userDataDir: '/profiles/work', headless: false }, deps);
+
+    const args = vi.mocked(deps.launch).mock.calls[0][1];
+    expect(args.includes('--no-sandbox')).toBe(chromiumSandbox !== true);
+    expect(args).toContain('--fingerprint=123');
+  });
+
   it('fails closed and retries when a valid endpoint belongs to another process', async () => {
     const { browser } = runtime();
     const deps = dependencies(browser);

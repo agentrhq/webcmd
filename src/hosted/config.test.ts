@@ -152,6 +152,8 @@ describe('hosted config', () => {
       { kind: 'chrome', executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', syncToChrome: true } as const,
       { kind: 'slab' } as const,
       { kind: 'custom', executablePath: '/Applications/Chrome.app/Contents/MacOS/Google Chrome' } as const,
+      { kind: 'chrome', executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', chromiumSandbox: true } as const,
+      { kind: 'custom', executablePath: '/opt/chromium/chrome', chromiumSandbox: true } as const,
     ]) {
       saveWebcmdConfig({ mode: 'local', updatedAt, browser }, { env });
       expect(loadWebcmdConfig({ env })).toEqual({ mode: 'local', updatedAt, browser });
