@@ -20,6 +20,9 @@ function commandStartsWithExecutable(command: string, executablePath: string): b
 
 export function matchChromeProcessCommand(command: string, identity: ChromeProcessIdentity): boolean {
   if (!commandStartsWithExecutable(command.trim(), identity.executablePath)) return false;
+  // On Windows, Chrome's child processes run the same executable and inherit the
+  // profile and port arguments. Only the browser process has no --type.
+  if (extractArgumentValue(command, '--type') !== undefined) return false;
   if (extractArgumentValue(command, '--user-data-dir') !== identity.userDataDir) return false;
   if (identity.profileDirectory !== undefined
     && extractArgumentValue(command, '--profile-directory') !== identity.profileDirectory) return false;
@@ -102,7 +105,7 @@ export async function terminateChromeProcessTree(
 ): Promise<void> {
   if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) return;
   if (platform === 'win32') {
-    await execFileAsync('taskkill', ['/PID', String(pid), '/T', ...(force ? ['/F'] : [])]).catch(() => {});
+    await execFileAsync('taskkill', ['/PID', String(pid), '/T', ...(force ? ['/F'] : [])], { windowsHide: true }).catch(() => {});
     return;
   }
   try {
@@ -116,7 +119,7 @@ async function processCommands(platform: NodeJS.Platform): Promise<Array<{ pid: 
   if (platform === 'win32') {
     const script = 'Get-CimInstance Win32_Process | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress';
     const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-      encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 3000,
+      encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 3000, windowsHide: true,
     }).catch(() => ({ stdout: '' }));
     try {
       const parsed = JSON.parse(String(stdout)) as unknown;
@@ -180,7 +183,7 @@ function linuxListeningSocketInode(port: number): string | undefined {
 
 async function windowsListenerBelongsToProcess(port: number, pid: number): Promise<boolean> {
   const { stdout } = await execFileAsync('netstat', ['-ano', '-p', 'tcp'], {
-    encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 3000,
+    encoding: 'utf8', maxBuffer: 10 * 1024 * 1024, timeout: 3000, windowsHide: true,
   }).catch(() => ({ stdout: '' }));
   return String(stdout).split(/\r?\n/u).some((line) => {
     const fields = line.trim().split(/\s+/u);
