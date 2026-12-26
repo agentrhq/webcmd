@@ -60,7 +60,7 @@ export interface SetupIo extends ConfigIo {
 type SetupMode = 'local' | 'hosted';
 type LocalBrowserSelection = LocalBrowserConfig | { kind: 'chrome' };
 
-const SETUP_USAGE = `usage: ${CLI_COMMAND} setup [--browser <cloak|chrome|slab|absolute-path>] [--chrome-profile <name>] [--import-chrome-cookies|--no-import-chrome-cookies] [--sync-to-chrome]`;
+const SETUP_USAGE = `usage: ${CLI_COMMAND} setup [--browser <cloak|chrome|slab|absolute-path>] [--chrome-profile <name>] [--import-chrome-cookies|--no-import-chrome-cookies] [--sync-to-chrome] [--chromium-sandbox]`;
 const SETUP_EXAMPLE = `example: ${CLI_COMMAND} setup`;
 const SETUP_HELP = [
   `${CLI_COMMAND} setup`,
@@ -72,6 +72,7 @@ const SETUP_HELP = [
   '  --import-chrome-cookies          With --browser chrome, import all Chrome profiles without prompting',
   '  --no-import-chrome-cookies       With --browser chrome, skip cookie import without prompting',
   '  --sync-to-chrome                 With --browser chrome, export profile cookies to native Chrome automatically so webcmd profiles open directly in native Chrome',
+  '  --chromium-sandbox               With --browser chrome or an absolute path, keep the Chromium sandbox enabled',
   '  --status                Show the configured mode and local browser',
   '  -h, --help',
   '',
@@ -138,6 +139,12 @@ export async function runHostedSetup(io: SetupIo = {}): Promise<number> {
       );
     }
     browser ??= { kind: 'cloak' };
+    if (parsed.chromiumSandbox && browser.kind !== 'chrome' && browser.kind !== 'custom') {
+      throw new ArgumentError(
+        '--chromium-sandbox is only valid with --browser chrome or an absolute browser path.',
+        `${SETUP_USAGE}\n${SETUP_EXAMPLE}`,
+      );
+    }
     let syncToChrome = parsed.syncToChrome;
     if (browser.kind === 'chrome' && syncToChrome === undefined && interactive) {
       const answer = (await ask('Export webcmd profiles to native Chrome automatically so they open directly in Chrome? [y/N] ')).trim().toLowerCase();
@@ -145,7 +152,7 @@ export async function runHostedSetup(io: SetupIo = {}): Promise<number> {
     }
     const before = await (io.fetchDaemonStatus ?? fetchDaemonStatus)();
     try {
-      const selected = await validateLocalBrowser(browser, io, chromeDiscovery, syncToChrome);
+      const selected = await validateLocalBrowser(browser, io, chromeDiscovery, syncToChrome, parsed.chromiumSandbox);
       if (selected.kind === 'chrome') await maybeImportChromeCookies(parsed, io, interactive, ask, write);
       (io.saveConfig ?? saveWebcmdConfig)(makeLocalConfig(io.now?.() ?? new Date(), selected), io);
       if (before) await restartConfiguredDaemon(selected, io);
@@ -179,7 +186,9 @@ async function validateLocalBrowser(
   io: SetupIo,
   chromeDiscovery?: { executablePath: string | undefined },
   syncToChrome?: boolean,
+  chromiumSandbox?: boolean,
 ): Promise<LocalBrowserConfig> {
+  const sandbox = chromiumSandbox ? { chromiumSandbox: true } : {};
   if (browser.kind === 'cloak') {
     await (io.resolveCloakPackage ?? (() => import.meta.resolve('cloakbrowser')))();
     return browser;
@@ -188,7 +197,7 @@ async function validateLocalBrowser(
     const executablePath = await (io.realpath ?? realpath)(browser.executablePath);
     if (!(await (io.stat ?? stat)(executablePath)).isFile()) throw new Error(`Browser executable is not a file: ${executablePath}`);
     await (io.access ?? access)(executablePath, constants.X_OK);
-    return { kind: 'custom', executablePath };
+    return { kind: 'custom', executablePath, ...sandbox };
   }
   if (browser.kind === 'chrome') {
     const executablePath = 'executablePath' in browser
@@ -201,7 +210,7 @@ async function validateLocalBrowser(
         `Google Chrome is not installed. Install it from https://www.google.com/chrome/, then rerun ${CLI_COMMAND} setup --browser chrome.`,
       );
     }
-    return { kind: 'chrome', executablePath, ...(syncToChrome ? { syncToChrome: true } : {}) };
+    return { kind: 'chrome', executablePath, ...(syncToChrome ? { syncToChrome: true } : {}), ...sandbox };
   }
   if ((io.platform ?? process.platform) !== 'darwin') throw new Error('SLAB setup is only supported on macOS.');
   const installation = findSlabInstallation({
@@ -377,12 +386,14 @@ function parseSetupArgs(argv: readonly string[]): {
   chromeProfile?: string;
   importChromeCookies?: boolean;
   syncToChrome?: boolean;
+  chromiumSandbox?: boolean;
 } {
   let browser: LocalBrowserSelection | undefined;
   let status: true | undefined;
   let chromeProfile: string | undefined;
   let importChromeCookies: boolean | undefined;
   let syncToChrome: boolean | undefined;
+  let chromiumSandbox: boolean | undefined;
   for (let i = 0; i < argv.length; i++) {
     const token = argv[i]!;
     if (token === '--help' || token === '-h') return { help: true };
@@ -400,6 +411,10 @@ function parseSetupArgs(argv: readonly string[]): {
     }
     if (token === '--sync-to-chrome') {
       syncToChrome = true;
+      continue;
+    }
+    if (token === '--chromium-sandbox') {
+      chromiumSandbox = true;
       continue;
     }
     if (token === '--chrome-profile' || token.startsWith('--chrome-profile=')) {
@@ -427,10 +442,10 @@ function parseSetupArgs(argv: readonly string[]): {
 
     throw new ArgumentError(
       `unknown flag ${token} for \`setup\``,
-      `valid flags for \`setup\`: --browser, --chrome-profile, --import-chrome-cookies, --no-import-chrome-cookies, --sync-to-chrome, --status, --help\n${SETUP_USAGE}`,
+      `valid flags for \`setup\`: --browser, --chrome-profile, --import-chrome-cookies, --no-import-chrome-cookies, --sync-to-chrome, --chromium-sandbox, --status, --help\n${SETUP_USAGE}`,
     );
   }
-  return { ...(status ? { status } : {}), browser, chromeProfile, importChromeCookies, syncToChrome };
+  return { ...(status ? { status } : {}), browser, chromeProfile, importChromeCookies, syncToChrome, chromiumSandbox };
 }
 
 function parseLocalBrowser(value: string | undefined): LocalBrowserSelection {

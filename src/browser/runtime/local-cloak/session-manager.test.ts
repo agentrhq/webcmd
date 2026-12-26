@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import path from 'node:path';
+import { buildLaunchOptions } from 'cloakbrowser';
 import type { BrowserContext, Page as PlaywrightPage } from 'playwright-core';
 import { CloakSessionManager, resolveLeaseKey, type CloakSessionManagerOptions } from './session-manager.js';
 import { log } from '../../../logger.js';
@@ -214,6 +215,28 @@ describe('CloakSessionManager', () => {
       launchOptions: { executablePath: browserPath },
     }));
     expect(process.env.CLOAKBROWSER_BINARY_PATH).toBe(browserPath);
+  });
+
+  it('drops --no-sandbox from every source when the Chromium sandbox is enabled', async () => {
+    const browserPath = '/opt/chromium-fork/chrome';
+    vi.stubEnv('CLOAKBROWSER_BINARY_PATH', browserPath);
+    const launched = fakeContext();
+    const launchPersistentContext = vi.fn().mockResolvedValue(launched.context);
+    const manager = new CloakSessionManager({
+      baseDir: '/tmp/webcmd-test',
+      executablePath: browserPath,
+      chromiumSandbox: true,
+      launchPersistentContext,
+    });
+
+    await manager.getPage({ profileId: 'default', session: 'work', surface: 'browser' });
+
+    const { launchOptions } = launchPersistentContext.mock.calls[0][0];
+    expect(launchOptions).toMatchObject({ executablePath: browserPath, chromiumSandbox: true });
+    // Playwright applies this list to its own defaults and to Cloak's stealth args.
+    // It replaces Cloak's list, so every flag Cloak already suppresses must stay on it.
+    const cloakDefaults = (await buildLaunchOptions()).ignoreDefaultArgs as string[];
+    expect(launchOptions.ignoreDefaultArgs).toEqual([...cloakDefaults, '--no-sandbox']);
   });
 
   it('uses the normal macOS launcher for a configured custom app-bundle executable', async () => {

@@ -71,6 +71,16 @@ describe('configured local browser provider', () => {
     });
   });
 
+  it.each(['chrome', 'custom'] as const)('passes chromiumSandbox to Cloak when the %s browser opted in', async (kind) => {
+    const LocalCloakRuntimeProvider = vi.fn();
+    vi.doMock('./local-cloak/provider.js', () => ({ LocalCloakRuntimeProvider }));
+    const { createConfiguredLocalBrowserRuntimeProvider: createProvider } = await import('./configured-provider.js');
+
+    createProvider(makeLocalConfig(new Date(0), { kind, executablePath: '/opt/chromium/chrome', chromiumSandbox: true }));
+
+    expect(LocalCloakRuntimeProvider).toHaveBeenCalledWith(expect.objectContaining({ runtimeName: kind, chromiumSandbox: true }));
+  });
+
   it('does not fall back to Cloak when SLAB construction fails', async () => {
     const cloak = vi.fn();
     const failure = new Error('SLAB startup failed');

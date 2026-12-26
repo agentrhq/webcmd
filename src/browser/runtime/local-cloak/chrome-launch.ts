@@ -134,6 +134,8 @@ export async function launchChromePersistentContext(
   const launchOptions = await deps.buildLaunchOptions(options);
   const executablePath = launchOptions.executablePath;
   if (!executablePath) throw new Error('Configured Chrome executable path is missing');
+  // Chrome is spawned directly here, so Playwright never gets to filter its args.
+  const baseArgs = (launchOptions.args ?? []).filter(arg => !launchOptions.chromiumSandbox || arg !== '--no-sandbox');
   if ((await deps.findProcesses({ executablePath, userDataDir: options.userDataDir }, deps.platform)).length > 0) {
     throw new Error('Opening in existing browser session. The Webcmd Chrome Profile is already in use.');
   }
@@ -146,7 +148,7 @@ export async function launchChromePersistentContext(
     let pids: number[] = [];
     let launchedPid: number | undefined;
     try {
-      const args = chromeLaunchArgs(launchOptions.args ?? [], options.userDataDir, port, deps.platform);
+      const args = chromeLaunchArgs(baseArgs, options.userDataDir, port, deps.platform);
       launchedPid = await deps.launch(executablePath, args, deps.platform);
       const endpoint = `http://127.0.0.1:${port}`;
       const deadline = deps.now() + READINESS_TIMEOUT_MS;

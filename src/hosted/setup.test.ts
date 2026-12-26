@@ -578,6 +578,54 @@ describe('webcmd setup', () => {
     expect(messages.join('')).toContain('--chrome-profile, --import-chrome-cookies, and --sync-to-chrome are only valid with --browser chrome');
   });
 
+  it('persists --chromium-sandbox for Chrome and custom browsers', async () => {
+    tempDir = await mkdtemp(join(tmpdir(), 'webcmd-setup-sandbox-'));
+    const env = { WEBCMD_CONFIG_DIR: tempDir } as NodeJS.ProcessEnv;
+    const chromePath = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+
+    for (const [argv, browser] of [
+      [['--browser', 'chrome', '--no-import-chrome-cookies'], { kind: 'chrome', executablePath: chromePath }],
+      [['--browser', '/opt/chromium/chrome'], { kind: 'custom', executablePath: '/opt/chromium/chrome' }],
+    ] as const) {
+      await expect(runHostedSetup({
+        env,
+        argv: [...argv, '--chromium-sandbox'],
+        isTTY: false,
+        resolveGoogleChromeExecutable: async () => chromePath,
+        realpath: async value => value,
+        stat: async () => ({ isFile: () => true }),
+        access: async () => undefined,
+        fetchDaemonStatus: async () => null,
+        write: () => undefined,
+      })).resolves.toBe(0);
+
+      expect(JSON.parse(await readFile(getConfigPath({ env }), 'utf8')).browser).toEqual({ ...browser, chromiumSandbox: true });
+    }
+  });
+
+  it.each([
+    ['cloak', ['--browser', 'cloak', '--chromium-sandbox']],
+    ['slab', ['--browser', 'slab', '--chromium-sandbox']],
+    ['the default browser', ['--chromium-sandbox']],
+  ])('rejects --chromium-sandbox with %s instead of ignoring it', async (_label, argv) => {
+    tempDir = await mkdtemp(join(tmpdir(), 'webcmd-setup-sandbox-invalid-'));
+    const messages: string[] = [];
+    const saveConfig = vi.fn();
+
+    await expect(runHostedSetup({
+      env: { WEBCMD_CONFIG_DIR: tempDir },
+      argv,
+      isTTY: false,
+      fetchDaemonStatus: async () => null,
+      saveConfig,
+      write: message => { messages.push(message); },
+      stderr: new Writable({ write: (chunk, _enc, cb) => { messages.push(chunk.toString()); cb(); } }),
+    })).resolves.not.toBe(0);
+
+    expect(messages.join('')).toContain('--chromium-sandbox is only valid with --browser chrome or an absolute browser path');
+    expect(saveConfig).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['--mode local', ['--mode', 'local', '--browser', 'cloak'], '--mode'],
     ['--mode=local', ['--mode=local'], '--mode'],

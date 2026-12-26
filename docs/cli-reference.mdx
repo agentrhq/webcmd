@@ -116,6 +116,15 @@ webcmd setup --browser /absolute/path/to/browser
 webcmd setup --status
 ```
 
+Webcmd launches Chromium with `--no-sandbox` by default. Add
+`--chromium-sandbox` to keep the Chromium sandbox enabled with
+`--browser chrome` or an absolute path. Webcmd remembers it until the next
+`webcmd setup`, and `webcmd setup --status` shows whether it is on.
+
+```bash
+webcmd setup --browser chrome --chromium-sandbox
+```
+
 After changing browsers, restart the daemon if needed and run `webcmd doctor`.
 The Chrome transport uses a normal headed launch over a nonzero loopback CDP
 port; this is not a claim that Chrome is generally undetectable.
