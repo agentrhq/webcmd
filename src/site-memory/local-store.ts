@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { validateFixture } from '../browser/verify-fixture.js';
 import { withFileLock } from './file-lock.js';
+import { configuredSitesRoot } from './sites-root.js';
 
 type JsonObject = Record<string, unknown>;
 
@@ -226,7 +227,8 @@ export async function listProductKeys(opts: LocalStoreOptions = {}): Promise<str
 }
 
 export function sitesRoot(opts: LocalStoreOptions = {}): string {
-  return join(requiredHomeDir(opts), '.webcmd', 'sites');
+  const configured = opts.homeDir === undefined ? configuredSitesRoot() : undefined;
+  return configured ?? join(requiredHomeDir(opts), '.webcmd', 'sites');
 }
 
 export function containedRelativePath(root: string, path: string): string {

@@ -30,6 +30,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { configuredSitesRoot } from '../site-memory/sites-root.js';
 
 export type FixtureExpect = {
   rowCount?: { min?: number; max?: number };
@@ -132,7 +133,8 @@ const ID_SHAPED_KEY_PATTERNS = [
 ];
 
 export function fixturePath(site: string, command: string): string {
-  return path.join(os.homedir(), '.webcmd', 'sites', site, 'verify', `${command}.json`);
+  const sitesRoot = configuredSitesRoot() ?? path.join(os.homedir(), '.webcmd', 'sites');
+  return path.join(sitesRoot, site, 'verify', `${command}.json`);
 }
 
 export function loadFixture(site: string, command: string): Fixture | null {
